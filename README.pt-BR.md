@@ -84,26 +84,31 @@ O hardware atual é um protótipo de desenvolvimento. Isolamento, proteção con
 
 Com o PlatformIO instalado, conecte o ESP32 e execute no diretório do projeto:
 
-```bash
-pio run
+~~~bash
+pio run -e esp32dev
 pio run -e esp32dev -t upload
-```
+~~~
 
 ### Linux
 
 Instale Python, pySerial, can-utils e Wireshark pelo gerenciador de pacotes da sua distribuição.
 
-```bash
+~~~bash
 python -m pip install -r requirements.txt
+~~~
+
+Inicie a bridge:
+
+~~~bash
 python tools/can_bridge.py
-```
+~~~
 
 Em outro terminal, utilize o caminho PTY informado pela bridge:
 
-```bash
+~~~bash
 sudo slcand -o -c -s5 -S 921600 /dev/pts/N
 sudo ip link set can0 up
-```
+~~~
 
 Substitua `/dev/pts/N` pelo caminho real. Selecione `can0` no Wireshark.
 
@@ -111,18 +116,62 @@ Substitua `/dev/pts/N` pelo caminho real. Selecione `can0` no Wireshark.
 
 Instale Python, Wireshark e o driver USB serial adequado à sua placa ESP32.
 
-```powershell
+Instale as dependências:
+
+~~~powershell
 py -m pip install -r requirements.txt
+~~~
+
+Inicie a captura em tempo real com o Wireshark:
+
+~~~powershell
 py .\tools\can_bridge_windows.py --live
-```
+~~~
 
 Selecione a porta COM correspondente quando solicitado.
 
 Para capturar sem a interface ao vivo:
 
-```powershell
+~~~powershell
 py .\tools\can_bridge_windows.py
-```
+~~~
+
+### Opções de captura no Windows
+
+O modo `--live` abre o Wireshark e grava simultaneamente em `capturas/`. Sem essa opção, apenas o arquivo PCAPNG é gravado. Exemplo com velocidade CAN de 500 kbit/s:
+
+~~~powershell
+py .\tools\can_bridge_windows.py --live --bitrate 500
+~~~
+
+Velocidades disponíveis no script: 125, 250, 500 e 1000 kbit/s. Use `--help` para consultar as demais opções.
+
+### Compatibilidade serial (115200 baud)
+
+Grave o firmware alternativo:
+
+~~~bash
+pio run -e esp32dev_compat -t upload
+~~~
+
+No Windows:
+
+~~~powershell
+py .\tools\can_bridge_windows.py --live --baud 115200
+~~~
+
+No Linux:
+
+~~~bash
+python tools/can_bridge.py --baud 115200
+~~~
+
+Em outro terminal, substitua `N` pelo número PTY informado:
+
+~~~bash
+sudo slcand -o -c -s5 -S 115200 /dev/pts/N
+sudo ip link set can0 up
+~~~
 
 ## Análise J1939
 
@@ -136,9 +185,9 @@ O analisador permite investigar tráfego J1939 padronizado e proprietário, incl
 
 Exemplo de filtro de exibição do Wireshark para mensagens com endereço de origem `0x3D`:
 
-```text
+~~~text
 (can.id & 0xFF) == 0x3D
-```
+~~~
 
 As definições de dados proprietários exigem validação independente. Mensagens capturadas não devem ser consideradas mapeamentos de parâmetros confirmados sem evidências que os sustentem.
 
@@ -147,6 +196,8 @@ As definições de dados proprietários exigem validação independente. Mensage
 ![Status](https://img.shields.io/badge/Status-Active%20Development-blue)
 
 O projeto está em desenvolvimento ativo. Os trabalhos atuais incluem melhorias na confiabilidade das capturas, relatórios de diagnóstico, análise de protocolos e documentação. A compatibilidade com redes e taxas de transmissão específicas exige validação. O hardware atual não suporta CAN FD.
+
+**Validação da v0.1.0:** compilação, gravação e inicialização Linux confirmadas. Captura CAN real com o firmware revisado, desempenho e inicialização Windows ainda pendentes. Timestamps do computador são aproximados; timestamps do firmware representam a serialização (ciclo de 60 segundos). Perdas na visualização ao vivo são independentes da gravação em disco. Consulte [hardware](docs/hardware.md) e [validação](docs/validation.md).
 
 ## Contribuições
 
@@ -173,7 +224,3 @@ O projeto é fornecido sem garantias. Utilize proteção elétrica adequada e pr
 **CanRead** · Sistemas embarcados · Redes CAN · Análise de protocolos
 
 </div>
-
-## v0.1.0 — Pre-release
-
-Firmware de compatibilidade: `pio run -e esp32dev_compat -t upload`; use `--baud 115200` nos scripts e `-S 115200` no slcand. Windows: `--bitrate 125/250/500/1000` (escolha um). O modo ao vivo também salva PCAPNG; perdas da visualização são independentes da gravação. Timestamps do computador são aproximados; os do firmware correspondem à serialização, com ciclo de 60 segundos. Hardware e velocidades ainda precisam de validação. Consulte [hardware](docs/hardware.md) e [validação](docs/validation.md).

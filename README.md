@@ -84,26 +84,31 @@ The current hardware is a development prototype. Automotive-grade isolation, tra
 
 With PlatformIO installed, connect the ESP32 and run from the project directory:
 
-```bash
-pio run
+~~~bash
+pio run -e esp32dev
 pio run -e esp32dev -t upload
-```
+~~~
 
 ### Linux
 
 Install Python, pySerial, can-utils and Wireshark using your distribution's package manager.
 
-```bash
+~~~bash
 python -m pip install -r requirements.txt
+~~~
+
+Start the bridge:
+
+~~~bash
 python tools/can_bridge.py
-```
+~~~
 
 Use the PTY path reported by the bridge in a separate terminal:
 
-```bash
+~~~bash
 sudo slcand -o -c -s5 -S 921600 /dev/pts/N
 sudo ip link set can0 up
-```
+~~~
 
 Replace `/dev/pts/N` with the actual path. Select `can0` in Wireshark.
 
@@ -111,18 +116,62 @@ Replace `/dev/pts/N` with the actual path. Select `can0` in Wireshark.
 
 Install Python, Wireshark and the USB serial driver appropriate for your ESP32 board.
 
-```powershell
+Install the dependencies:
+
+~~~powershell
 py -m pip install -r requirements.txt
+~~~
+
+Start live capture with Wireshark:
+
+~~~powershell
 py .\tools\can_bridge_windows.py --live
-```
+~~~
 
 Select the appropriate COM port when prompted.
 
 For capture without the live interface:
 
-```powershell
+~~~powershell
 py .\tools\can_bridge_windows.py
-```
+~~~
+
+### Windows capture options
+
+Live mode (`--live`) opens Wireshark and simultaneously records to `capturas/`. Without this option, only the PCAPNG file is recorded. Example at 500 kbit/s:
+
+~~~powershell
+py .\tools\can_bridge_windows.py --live --bitrate 500
+~~~
+
+Available CAN bitrates in the script: 125, 250, 500 and 1000 kbit/s. Use `--help` for other options.
+
+### Serial compatibility (115200 baud)
+
+Flash the alternative firmware:
+
+~~~bash
+pio run -e esp32dev_compat -t upload
+~~~
+
+On Windows:
+
+~~~powershell
+py .\tools\can_bridge_windows.py --live --baud 115200
+~~~
+
+On Linux:
+
+~~~bash
+python tools/can_bridge.py --baud 115200
+~~~
+
+In another terminal, replace `N` with the reported PTY number:
+
+~~~bash
+sudo slcand -o -c -s5 -S 115200 /dev/pts/N
+sudo ip link set can0 up
+~~~
 
 ## J1939 analysis
 
@@ -136,9 +185,9 @@ The analyzer supports research into standard and proprietary J1939 traffic, incl
 
 Example Wireshark display filter for messages originating from source address `0x3D`:
 
-```text
+~~~text
 (can.id & 0xFF) == 0x3D
-```
+~~~
 
 Manufacturer-specific payload definitions require independent validation. Captured messages should not be treated as confirmed parameter mappings without supporting evidence.
 
@@ -147,6 +196,8 @@ Manufacturer-specific payload definitions require independent validation. Captur
 ![Status](https://img.shields.io/badge/Status-Active%20Development-blue)
 
 The project is under active development. Current work includes improvements to capture reliability, diagnostic reporting, protocol analysis and documentation. Compatibility with individual networks and bitrates requires validation. CAN FD is not supported by the current hardware.
+
+**v0.1.0 validation:** firmware build, upload and Linux initialization confirmed. Real CAN capture with the revised firmware, throughput and Windows initialization remain pending. Host timestamps are approximate; firmware timestamps represent serialization time (60-second cycle). Live display drops are independent of disk recording. See [hardware](docs/hardware.md) and [validation](docs/validation.md).
 
 ## Contributing
 
@@ -173,7 +224,3 @@ The project is provided without warranty. Use appropriate electrical protection 
 **CanRead** · Embedded Systems · CAN Networks · Protocol Analysis
 
 </div>
-
-## v0.1.0 — Pre-release
-
-Compatibility firmware: `pio run -e esp32dev_compat -t upload`; use `--baud 115200` in either host script and `-S 115200` with slcand. Windows: `--bitrate 125/250/500/1000` (choose one). Live mode also saves a PCAPNG; live drops are independent of disk capture. Host timestamps are approximate; firmware timestamps are serialization-time values modulo 60 seconds. Hardware and all bitrates still require validation. See [hardware](docs/hardware.md) and [validation](docs/validation.md).
