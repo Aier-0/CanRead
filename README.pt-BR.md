@@ -10,7 +10,7 @@
 ![Protocol](https://img.shields.io/badge/Protocol-CAN%20%7C%20J1939-2563EB?style=for-the-badge)
 ![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Wireshark](https://img.shields.io/badge/Wireshark-1679A7?style=for-the-badge&logo=wireshark&logoColor=white)
-![License](https://img.shields.io/badge/License-PolyForm%20Noncommercial-orange?style=for-the-badge)
+![License](https://img.shields.io/badge/License-GPLv3-blue?style=for-the-badge)
 
 **Capture. Decodifique. Analise. Compreenda.**
 
@@ -155,9 +155,7 @@ Remova identificadores de veículos e outras informações sensíveis antes de c
 
 ## Licença
 
-Este projeto é disponibilizado sob a **PolyForm Noncommercial License 1.0.0**.
-
-O código-fonte está disponível para uso não comercial, sujeito aos termos da licença. O uso comercial exige autorização separada dos respectivos titulares dos direitos autorais.
+Este projeto é disponibilizado sob a **GNU General Public License v3.0 (GPLv3)**.
 
 Consulte [LICENSE](LICENSE) para os termos completos. Dependências de terceiros permanecem sujeitas às suas respectivas licenças.
 

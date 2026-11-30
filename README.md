@@ -10,7 +10,7 @@
 ![Protocol](https://img.shields.io/badge/Protocol-CAN%20%7C%20J1939-2563EB?style=for-the-badge)
 ![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Wireshark](https://img.shields.io/badge/Wireshark-1679A7?style=for-the-badge&logo=wireshark&logoColor=white)
-![License](https://img.shields.io/badge/License-PolyForm%20Noncommercial-orange?style=for-the-badge)
+![License](https://img.shields.io/badge/License-GPLv3-blue?style=for-the-badge)
 
 **Capture. Decode. Analyze. Understand.**
 
@@ -155,9 +155,7 @@ Please remove vehicle identifiers and other sensitive information before sharing
 
 ## License
 
-This project is made available under the **PolyForm Noncommercial License 1.0.0**.
-
-The source code is available for noncommercial use, subject to the terms of the license. Commercial use requires separate permission from the relevant copyright holders.
+This project is made available under the **GNU General Public License v3.0 (GPLv3)**.
 
 See [LICENSE](LICENSE) for the complete terms. Third-party dependencies remain subject to their respective licenses.
 
