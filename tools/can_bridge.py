@@ -1,6 +1,7 @@
 
 #!/usr/bin/env python3
 
+import argparse
 import os
 import pty
 import select
@@ -11,7 +12,7 @@ import tty
 
 from serial.tools import list_ports
 
-SERIAL_BAUD = 115200
+SERIAL_BAUD = 921600
 DEBUG_PREFIX = b"@DBG,"
 UPDATE_INTERVAL = 2.0
 
@@ -30,7 +31,7 @@ def select_serial_port():
         print("Nenhuma porta serial encontrada.")
         sys.exit(1)
 
-    print("\n=== VOLVO FH2 CAN ANALYZER ===")
+    print("\n=== CanRead ===")
     print("\nInterfaces seriais disponíveis:\n")
 
     for index, port in enumerate(ports, 1):
@@ -83,7 +84,7 @@ def show_diagnostics(frame, port, virtual_port):
         print("\033[2J\033[H", end="")
 
         print("=" * 48)
-        print("       VOLVO FH2 - CAN DEBUG MONITOR")
+        print("       CanRead - CAN DEBUG MONITOR")
         print("=" * 48)
 
         print(f"\nESP32:        {port}")
@@ -121,19 +122,24 @@ def show_diagnostics(frame, port, virtual_port):
 # ==========================================
 
 def main():
-    serial_port = select_serial_port()
+    parser = argparse.ArgumentParser(description="CanRead Linux bridge")
+    parser.add_argument("--port")
+    parser.add_argument("--baud", type=int, default=SERIAL_BAUD)
+    args = parser.parse_args()
+    serial_port = args.port or select_serial_port()
 
     master, slave = pty.openpty()
 
     tty.setraw(slave)
     tty.setraw(master)
+    os.set_blocking(master, False)
 
     virtual_port = os.ttyname(slave)
 
     try:
         esp = serial.Serial(
             port=serial_port,
-            baudrate=SERIAL_BAUD,
+            baudrate=args.baud,
             timeout=0,
             write_timeout=0,
             rtscts=False,
@@ -185,10 +191,9 @@ def main():
                 if data:
                     serial_input.extend(data)
 
-                    while b"\r" in serial_input:
-                        frame, _, remainder = (
-                            serial_input.partition(b"\r")
-                        )
+                    while b"\r" in serial_input or b"\a" in serial_input:
+                        end = min(i for i in (serial_input.find(b"\r"), serial_input.find(b"\a")) if i >= 0)
+                        frame, delimiter, remainder = serial_input[:end], serial_input[end:end+1], serial_input[end+1:]
 
                         serial_input = bytearray(remainder)
 
@@ -201,7 +206,7 @@ def main():
                             last_debug = time.monotonic()
 
                         else:
-                            to_slcand.extend(frame + b"\r")
+                            to_slcand.extend(frame + delimiter)
 
             # SLCAND -> ESP32
             if master in readable:
@@ -239,6 +244,9 @@ def main():
                 except BlockingIOError:
                     pass
 
+            if max(len(to_slcand), len(to_esp32), len(serial_input)) > 1048576:
+                raise RuntimeError("Bridge backlog exceeded 1 MiB; capture interrupted")
+
             # Aviso se o diagnostico parar.
             if time.monotonic() - last_debug > 6:
                 print(
@@ -251,8 +259,9 @@ def main():
     except KeyboardInterrupt:
         print("\nEncerrando monitor CAN...")
 
-    except (OSError, serial.SerialException) as error:
+    except (OSError, RuntimeError, serial.SerialException) as error:
         print(f"\nErro de comunicacao: {error}")
+        raise SystemExit(1)
 
     finally:
         esp.close()

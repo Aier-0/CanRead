@@ -64,7 +64,7 @@ The firmware operates in **listen-only mode**, without transmitting CAN messages
 | CAN TX | GPIO 21 |
 | CAN RX | GPIO 22 |
 | Default CAN bitrate | 250 kbit/s |
-| Default serial bitrate | 115200 baud |
+| Default serial bitrate | 921600 baud |
 | Host interface | USB serial |
 
 The current hardware is a development prototype. Automotive-grade isolation, transient protection and power conditioning should be considered before permanent vehicle installation. Never connect vehicle battery voltage directly to the ESP32.
@@ -86,7 +86,7 @@ With PlatformIO installed, connect the ESP32 and run from the project directory:
 
 ```bash
 pio run
-pio run -t upload
+pio run -e esp32dev -t upload
 ```
 
 ### Linux
@@ -94,13 +94,14 @@ pio run -t upload
 Install Python, pySerial, can-utils and Wireshark using your distribution's package manager.
 
 ```bash
+python -m pip install -r requirements.txt
 python tools/can_bridge.py
 ```
 
 Use the PTY path reported by the bridge in a separate terminal:
 
 ```bash
-sudo slcand -o -c -s5 -S 115200 /dev/pts/N
+sudo slcand -o -c -s5 -S 921600 /dev/pts/N
 sudo ip link set can0 up
 ```
 
@@ -111,8 +112,8 @@ Replace `/dev/pts/N` with the actual path. Select `can0` in Wireshark.
 Install Python, Wireshark and the USB serial driver appropriate for your ESP32 board.
 
 ```powershell
-py -m pip install pyserial pywin32
-py .\tools\can_bridge_windows_live.py --live
+py -m pip install -r requirements.txt
+py .\tools\can_bridge_windows.py --live
 ```
 
 Select the appropriate COM port when prompted.
@@ -172,3 +173,7 @@ The project is provided without warranty. Use appropriate electrical protection 
 **CanRead** · Embedded Systems · CAN Networks · Protocol Analysis
 
 </div>
+
+## v0.1.0 — Pre-release
+
+Compatibility firmware: `pio run -e esp32dev_compat -t upload`; use `--baud 115200` in either host script and `-S 115200` with slcand. Windows: `--bitrate 125/250/500/1000` (choose one). Live mode also saves a PCAPNG; live drops are independent of disk capture. Host timestamps are approximate; firmware timestamps are serialization-time values modulo 60 seconds. Hardware and all bitrates still require validation. See [hardware](docs/hardware.md) and [validation](docs/validation.md).

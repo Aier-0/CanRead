@@ -64,7 +64,7 @@ O firmware opera em modo **listen-only**, sem transmitir mensagens CAN nem confi
 | CAN TX | GPIO 21 |
 | CAN RX | GPIO 22 |
 | Taxa CAN padrão | 250 kbit/s |
-| Taxa serial padrão | 115200 baud |
+| Taxa serial padrão | 921600 baud |
 | Interface com o computador | USB serial |
 
 O hardware atual é um protótipo de desenvolvimento. Isolamento, proteção contra transientes e condicionamento da alimentação adequados ao ambiente automotivo devem ser considerados antes de uma instalação permanente. Nunca conecte a tensão da bateria diretamente ao ESP32.
@@ -86,7 +86,7 @@ Com o PlatformIO instalado, conecte o ESP32 e execute no diretório do projeto:
 
 ```bash
 pio run
-pio run -t upload
+pio run -e esp32dev -t upload
 ```
 
 ### Linux
@@ -94,13 +94,14 @@ pio run -t upload
 Instale Python, pySerial, can-utils e Wireshark pelo gerenciador de pacotes da sua distribuição.
 
 ```bash
+python -m pip install -r requirements.txt
 python tools/can_bridge.py
 ```
 
 Em outro terminal, utilize o caminho PTY informado pela bridge:
 
 ```bash
-sudo slcand -o -c -s5 -S 115200 /dev/pts/N
+sudo slcand -o -c -s5 -S 921600 /dev/pts/N
 sudo ip link set can0 up
 ```
 
@@ -111,8 +112,8 @@ Substitua `/dev/pts/N` pelo caminho real. Selecione `can0` no Wireshark.
 Instale Python, Wireshark e o driver USB serial adequado à sua placa ESP32.
 
 ```powershell
-py -m pip install pyserial pywin32
-py .\tools\can_bridge_windows_live.py --live
+py -m pip install -r requirements.txt
+py .\tools\can_bridge_windows.py --live
 ```
 
 Selecione a porta COM correspondente quando solicitado.
@@ -172,3 +173,7 @@ O projeto é fornecido sem garantias. Utilize proteção elétrica adequada e pr
 **CanRead** · Sistemas embarcados · Redes CAN · Análise de protocolos
 
 </div>
+
+## v0.1.0 — Pre-release
+
+Firmware de compatibilidade: `pio run -e esp32dev_compat -t upload`; use `--baud 115200` nos scripts e `-S 115200` no slcand. Windows: `--bitrate 125/250/500/1000` (escolha um). O modo ao vivo também salva PCAPNG; perdas da visualização são independentes da gravação. Timestamps do computador são aproximados; os do firmware correspondem à serialização, com ciclo de 60 segundos. Hardware e velocidades ainda precisam de validação. Consulte [hardware](docs/hardware.md) e [validação](docs/validation.md).

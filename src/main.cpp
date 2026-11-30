@@ -3,7 +3,7 @@
 #include "driver/twai.h"
 
 // ========================================
-// VOLVO FH2 - ANALISADOR CAN J1939
+// CanRead - Classical CAN Analyzer
 // ESP32 + SN65HVD230
 // SOMENTE LEITURA
 // ========================================
@@ -12,7 +12,10 @@
 // CONFIGURACAO SERIAL
 // ========================================
 
-const int serialBaud = 115200;
+#ifndef CANREAD_BAUD
+#define CANREAD_BAUD 921600
+#endif
+const int serialBaud = CANREAD_BAUD;
 
 // ========================================
 // CONFIGURACAO DOS PINOS
@@ -169,7 +172,7 @@ bool openCAN() {
         );
 
     // Tamanho da fila de recepcao
-    general.rx_queue_len = 128;
+    general.rx_queue_len = 256;
 
     // Nenhuma fila de transmissao
     general.tx_queue_len = 0;
@@ -506,10 +509,6 @@ size_t buildSLCANFrame(
     size_t capacity
 ) {
 
-    // Ignorar quadros remotos (RTR)
-    if (message.rtr) {
-        return 0;
-    }
 
     // Validar DLC
     if (message.data_length_code > 8) {
@@ -521,7 +520,7 @@ size_t buildSLCANFrame(
     // 29 bits = 11 + dados
     size_t required =
         (message.extd ? 11 : 6)
-        + message.data_length_code * 2;
+        + (message.rtr ? 0 : message.data_length_code * 2);
 
     // Adicionar espaco para timestamp
     if (timestampsEnable) {
@@ -542,7 +541,7 @@ size_t buildSLCANFrame(
     if (message.extd) {
 
         // CAN estendido - 29 bits
-        buffer[position++] = 'T';
+        buffer[position++] = message.rtr ? 'R' : 'T';
 
         appendHexID(
             buffer,
@@ -553,7 +552,7 @@ size_t buildSLCANFrame(
     } else {
 
         // CAN padrao - 11 bits
-        buffer[position++] = 't';
+        buffer[position++] = message.rtr ? 'r' : 't';
 
         buffer[position++] =
             hexDigit(
@@ -579,7 +578,7 @@ size_t buildSLCANFrame(
     // ========================================
 
     for (uint8_t i = 0;
-         i < message.data_length_code;
+         !message.rtr && i < message.data_length_code;
          i++) {
 
         appendHexByte(
@@ -596,7 +595,7 @@ size_t buildSLCANFrame(
     if (timestampsEnable) {
 
         uint16_t timestamp =
-            (uint16_t)millis();
+            (uint16_t)(millis() % 60000UL);
 
         appendHexByte(
             buffer,
@@ -636,6 +635,7 @@ void sendSLCANFrame(
     );
 
     if (length == 0) {
+        serialDropped++;
         return;
     }
 
@@ -833,6 +833,7 @@ void sendLiveDiagnostics() {
 
 void setup() {
 
+    Serial.setTxBufferSize(4096);
     Serial.begin(serialBaud);
 
 }

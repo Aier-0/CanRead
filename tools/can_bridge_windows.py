@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 import argparse
 import os
+import queue
+import threading
+import subprocess
+import shutil
+import uuid
 import struct
 import time
 from pathlib import Path
@@ -15,15 +20,92 @@ def block(kind, body):
     return struct.pack('<II', kind, size) + body + struct.pack('<I', size)
 
 
+class LivePipe:
+    """Independent bounded writer: a slow viewer cannot stall disk capture."""
+    def __init__(self, header, executable=None):
+        import win32pipe, win32file
+        self.api = win32file
+        self.name = r"\\.\pipe\CanRead-" + uuid.uuid4().hex
+        self.pipe = win32pipe.CreateNamedPipe(
+            self.name,
+            win32pipe.PIPE_ACCESS_OUTBOUND,
+            win32pipe.PIPE_TYPE_BYTE | win32pipe.PIPE_READMODE_BYTE | win32pipe.PIPE_WAIT,
+            1, 65536, 65536, 0, None)
+        # CreateNamedPipe needs the same name passed to Wireshark.
+        self.queue = queue.Queue(maxsize=8192)
+        self.dropped = 0
+        self.error = None
+        self.header = header
+        self.thread = threading.Thread(target=self.run, daemon=True)
+        self.thread.start()
+        try:
+            self.process = subprocess.Popen([executable, '-k', '-i', self.name])
+        except Exception:
+            self.close()
+            raise
+
+    def run(self):
+        import win32pipe, pywintypes
+        try:
+            try:
+                win32pipe.ConnectNamedPipe(self.pipe, None)
+            except pywintypes.error as exc:
+                if exc.winerror != 535:
+                    raise
+            self.api.WriteFile(self.pipe, self.header)
+            while True:
+                item = self.queue.get()
+                if item is None:
+                    break
+                self.api.WriteFile(self.pipe, item)
+        except Exception as exc:
+            self.error = str(exc)
+
+    def write(self, data):
+        if self.error:
+            self.dropped += 1
+            return
+        try:
+            self.queue.put_nowait(data)
+        except queue.Full:
+            self.dropped += 1
+
+    def close(self):
+        # Closing the handle also terminates the pipe stream for Wireshark.
+        try:
+            self.queue.put_nowait(None)
+        except queue.Full:
+            pass
+        self.thread.join(timeout=0.5)
+        self.api.CloseHandle(self.pipe)
+
+
+def find_wireshark():
+    found = shutil.which('Wireshark.exe')
+    if found:
+        return found
+    for root in (os.environ.get('ProgramFiles'), os.environ.get('ProgramFiles(x86)')):
+        if root:
+            candidate = Path(root) / 'Wireshark' / 'Wireshark.exe'
+            if candidate.is_file():
+                return str(candidate)
+    raise RuntimeError('Wireshark not found; use --wireshark PATH')
+
+
 class Capture:
     def __init__(self, path):
         self.file = open(path, 'xb')
-        self.file.write(block(0x0A0D0D0A, struct.pack('<IHHq', 0x1A2B3C4D, 1, 0, -1)))
+        self.header = block(0x0A0D0D0A, struct.pack('<IHHq', 0x1A2B3C4D, 1, 0, -1))
         # LINKTYPE_CAN_SOCKETCAN, microsecond timestamps (default PCAPNG).
-        self.file.write(block(1, struct.pack('<HHI', 227, 0, 16)))
+        self.header += block(1, struct.pack('<HHI', 227, 0, 16))
+        self.file.write(self.header)
+        self.live = None
 
     def write(self, frame, stamp):
-        self.file.write(block(6, struct.pack('<IIIII', 0, stamp >> 32, stamp & 0xffffffff, 16, 16) + frame))
+        data = block(6, struct.pack('<IIIII', 0, stamp >> 32, stamp & 0xffffffff, 16, 16) + frame)
+        self.file.write(data)
+        if self.live:
+            self.live.write(data)
 
 
 def decode(line):
@@ -92,14 +174,18 @@ class Reader:
 
 
 def main():
-    parser=argparse.ArgumentParser(description='Volvo FH2 CAN Analyzer - Windows')
+    parser=argparse.ArgumentParser(description='CanRead - Windows')
     parser.add_argument('--port', help='Ex.: COM3')
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--live', action='store_true')
+    parser.add_argument('--wireshark')
+    parser.add_argument('--baud', type=int, default=921600)
+    parser.add_argument('--bitrate', type=int, choices=[125,250,500,1000], default=250)
     args=parser.parse_args()
     port=args.port or choose_port()
-    path=args.output or Path('capturas') / datetime.now().strftime('FH2_%Y%m%d_%H%M%S.pcapng')
+    path=args.output or Path('capturas') / datetime.now().strftime('CanRead_%Y%m%d_%H%M%S.pcapng')
     path.parent.mkdir(parents=True, exist_ok=True)
-    esp=serial.Serial(port,115200,timeout=.1,write_timeout=1,rtscts=False,dsrdtr=False)
+    esp=serial.Serial(port,args.baud,timeout=.1,write_timeout=1,rtscts=False,dsrdtr=False)
     reader=Reader(esp)
     capture=None
     count=bad=0
@@ -109,8 +195,11 @@ def main():
         time.sleep(2)
         esp.reset_input_buffer()
         reader.command(b'C', allow_nack=True)
-        reader.command(b'S5')
+        reader.command({125:b'S4',250:b'S5',500:b'S6',1000:b'S8'}[args.bitrate])
+        reader.command(b'Z0')
         capture=Capture(path)
+        if args.live:
+            capture.live = LivePipe(capture.header, args.wireshark or find_wireshark())
         # O is listen-only ONLY because the existing firmware implements it that way.
         reader.command(b'O')
         started=time.monotonic()
@@ -132,8 +221,8 @@ def main():
             if now>=next_update:
                 capture.file.flush()
                 os.system('cls' if os.name=='nt' else 'clear')
-                print('VOLVO FH2 - CAN DEBUG MONITOR\n'+'='*48)
-                print(f'ESP32: {port} | CAN: 250 kbit/s\nArquivo: {path.resolve()}')
+                print('CanRead - CAN DEBUG MONITOR\n'+'='*48)
+                print(f'ESP32: {port} | CAN: {args.bitrate} kbit/s\nArquivo: {path.resolve()}')
                 print(f'Quadros gravados: {count} | Invalidos: {bad} | Tempo: {now-started:.1f}s')
                 states={'-1':'DRIVER DESLIGADO','0':'STOPPED','1':'RUNNING','2':'BUS-OFF','3':'RECOVERING'}
                 print('\nEstado:',states.get(diag.get('STATE'),'SEM DIAGNOSTICO'))
@@ -141,6 +230,8 @@ def main():
                     print(f'{key:12}: {diag.get(key,"---")}')
                 if now-(last_debug if last_debug is not None else started)>6:
                     print('AVISO: sem diagnosticos recentes do ESP32')
+                if capture.live:
+                    print(f'Live dropped: {capture.live.dropped} | Error: {capture.live.error or "none"}')
                 print('\nCtrl+C para encerrar')
                 next_update=now+2
     except KeyboardInterrupt:
@@ -153,6 +244,8 @@ def main():
         esp.close()
         if capture:
             capture.file.close()
+            if capture.live:
+                capture.live.close()
             print(f'Captura: {path.resolve()} | {count} quadros | {bad} invalidos')
 
 

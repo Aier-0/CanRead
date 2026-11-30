@@ -1,0 +1,16 @@
+.pio/
+.vscode/
+__pycache__/
+*.pyc
+.venv/
+venv/
+capturas/
+captures/
+*.pcap
+*.pcapng
+backup/
+*.bak
+*.log
+.env
+.DS_Store
+Thumbs.db
