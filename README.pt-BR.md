@@ -199,6 +199,8 @@ O projeto está em desenvolvimento ativo. Os trabalhos atuais incluem melhorias 
 
 **Validação da v0.1.0:** compilação, gravação e inicialização Linux confirmadas. Captura CAN real com o firmware revisado, desempenho e inicialização Windows ainda pendentes. Timestamps do computador são aproximados; timestamps do firmware representam a serialização (ciclo de 60 segundos). Perdas na visualização ao vivo são independentes da gravação em disco. Consulte [hardware](docs/hardware.md) e [validação](docs/validation.md).
 
+Veja também [Desempenho e possíveis gargalos](docs/performance/BOTTLENECKS.pt-BR.md).
+
 ## Contribuições
 
 Relatos de erros, discussões técnicas, resultados de testes reproduzíveis e melhorias na documentação são bem-vindos por meio de GitHub Issues e Pull Requests.
