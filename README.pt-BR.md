@@ -197,7 +197,7 @@ As definições de dados proprietários exigem validação independente. Mensage
 
 O projeto está em desenvolvimento ativo. Os trabalhos atuais incluem melhorias na confiabilidade das capturas, relatórios de diagnóstico, análise de protocolos e documentação. A compatibilidade com redes e taxas de transmissão específicas exige validação. O hardware atual não suporta CAN FD.
 
-**Validação da v0.1.0:** compilação, gravação e inicialização Linux confirmadas. Captura CAN real com o firmware revisado, desempenho e inicialização Windows ainda pendentes. Timestamps do computador são aproximados; timestamps do firmware representam a serialização (ciclo de 60 segundos). Perdas na visualização ao vivo são independentes da gravação em disco. Consulte [hardware](docs/hardware.md) e [validação](docs/validation.md).
+**Validação da v0.1.0:** compilação, gravação e inicialização no Linux e no Windows confirmadas. Captura CAN real com o firmware revisado e validação de desempenho ainda pendentes. Timestamps do computador são aproximados; timestamps do firmware representam a serialização (ciclo de 60 segundos). Perdas na visualização ao vivo são independentes da gravação em disco. Consulte [hardware](docs/hardware.md) e [validação](docs/validation.md).
 
 Veja também [Desempenho e possíveis gargalos](docs/performance/BOTTLENECKS.pt-BR.md).
 

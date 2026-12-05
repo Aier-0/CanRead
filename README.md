@@ -197,7 +197,7 @@ Manufacturer-specific payload definitions require independent validation. Captur
 
 The project is under active development. Current work includes improvements to capture reliability, diagnostic reporting, protocol analysis and documentation. Compatibility with individual networks and bitrates requires validation. CAN FD is not supported by the current hardware.
 
-**v0.1.0 validation:** firmware build, upload and Linux initialization confirmed. Real CAN capture with the revised firmware, throughput and Windows initialization remain pending. Host timestamps are approximate; firmware timestamps represent serialization time (60-second cycle). Live display drops are independent of disk recording. See [hardware](docs/hardware.md) and [validation](docs/validation.md).
+**v0.1.0 validation:** firmware build, upload and initialization on Linux and Windows confirmed. Real CAN capture with the revised firmware and throughput validation remain pending. Host timestamps are approximate; firmware timestamps represent serialization time (60-second cycle). Live display drops are independent of disk recording. See [hardware](docs/hardware.md) and [validation](docs/validation.md).
 
 See also [Performance and potential bottlenecks](docs/performance/BOTTLENECKS.md).
 
